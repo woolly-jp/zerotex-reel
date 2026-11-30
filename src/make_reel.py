@@ -16,7 +16,7 @@ import sys
 
 import pathlib
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 # ブランドのロゴ(白・透過PNG)。最後の画面と告知の画面に、文字の「ZERO-TEX」の代わりに置く。ファイルがなければ文字で出す
 LOGO = pathlib.Path(__file__).resolve().parent.parent / "assets" / "logo_white.png"
@@ -48,7 +48,7 @@ TOTAL_SECONDS = 12   # 動画全体の長さ(秒)。写真3枚で等分する
 WHITE = (255, 255, 255)      # 動画の文字の色
 GRAY = (0, 0, 0)             # 告知の画面(文字が主役の画面)の地と、最初と最後のフェードの色。名前は BasShu 版のまま
 PLATE = (0, 0, 0)            # 写真に重ねる文字の下地(半透明の黒)
-PLATE_ALPHA = 185            # 下地の濃さ(0〜255)
+PLATE_ALPHA = 140            # 下地の濃さ(0〜255)。薄めにして、写真(プロフィールの一覧に出る絵)を暗くしすぎない
 
 # 書体: 欧文のサンセリフ(Inter)。見出しは太め。日本語が混ざった行は Noto Sans CJK に切り替える(見出しは Medium)
 SANS = "/usr/share/fonts/opentype/inter/Inter-Regular.otf"
@@ -239,9 +239,18 @@ def overlay(scene, cfg, base=None, matted=False):
     return layer
 
 
+CARD_DIM = 120   # 告知の画面で、うしろの写真にかける黒の濃さ(0〜255)。真っ黒にはしない
+
+
 def card(cfg):
-    """告知型の、文字が主役の画面"""
-    img = Image.new("RGB", (W, H), GRAY)
+    """告知型の、文字が主役の画面。うしろに商品写真をぼかして敷き、黒を重ねる
+    (プロフィールの一覧で、この画面が真っ黒の四角に見えないように)"""
+    src = cfg.get("detail_image") or cfg.get("product_image")
+    try:
+        bg = cover(ImageOps.exif_transpose(Image.open(src)).convert("RGB"), 1.0).filter(ImageFilter.GaussianBlur(24))
+    except Exception:
+        bg = Image.new("RGB", (W, H), GRAY)
+    img = Image.alpha_composite(bg.convert("RGBA"), Image.new("RGBA", (W, H), GRAY + (CARD_DIM,))).convert("RGB")
     d = ImageDraw.Draw(img)
     lines = cfg.get("notice_lines", [])
     block = k(150) + k(110) + k(84) * len(lines)
@@ -348,8 +357,8 @@ def render(cfg, out_path):
         frame = shot(k, t - starts[k], 0.35 if k == 0 else fade * 0.6)
         if mix < 1:
             frame = Image.blend(shot(k - 1, t - starts[k - 1], 0), frame, mix)
-        # 最初と最後をわずかにフェード
-        edge = min(ease(t / 0.3), ease((total - t) / 0.3))
+        # 最後だけわずかにフェード(最初の1コマは写真のまま。プロフィールの一覧で黒く見えないように)
+        edge = ease((total - t) / 0.3)
         rgb = frame.convert("RGB")
         if edge < 1:
             rgb = Image.blend(Image.new("RGB", (W, H), GRAY), rgb, edge)
