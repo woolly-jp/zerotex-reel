@@ -54,7 +54,9 @@ PLATE_ALPHA = 140            # 下地の濃さ(0〜255)。薄めにして、写�
 SANS = "/usr/share/fonts/opentype/inter/Inter-Regular.otf"
 SERIF = "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf"  # 見出し(ひとこと、商品名)。名前は BasShu 版のまま
 CJK = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
-CJK_BOLD = "/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc"   # 日本語の見出し
+# 日本語の見出し。GitHub の動画づくり環境には Medium がないので、あるものを順に使う
+CJK_BOLD = next((f for f in ("/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc",
+                             "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc") if pathlib.Path(f).exists()), CJK)
 AI_LABEL = "AI-generated image"   # AI生成の画像に付ける札
 
 
